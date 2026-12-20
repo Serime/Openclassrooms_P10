@@ -1,0 +1,88 @@
+name: ycyw-chat
+
+# Réglages communs aux deux copies de l'API et à la préparation de la base.
+x-api: &api
+  build: { context: ., target: api }
+  image: ycyw-chat-api
+  environment: &api-environment
+    DATABASE_URL: postgres://chat:${POSTGRES_PASSWORD:?Copiez .env.example en .env}@db:5432/chat
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Copiez .env.example en .env}
+    PUBLIC_URL: http://localhost:${APP_PORT:-8080}
+
+x-api-copy: &api-copy
+  <<: *api
+  depends_on:
+    prepare: { condition: service_completed_successfully }
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: chat
+      POSTGRES_DB: chat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copiez .env.example en .env}
+    volumes: ["db-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chat"]
+      interval: 3s
+      retries: 20
+
+  # Crée les tables et les comptes de démonstration, puis s'arrête.
+  prepare:
+    <<: *api
+    command: ["sh", "-c", "node dist/database/migrate.js && node dist/database/seed.js"]
+    environment:
+      <<: *api-environment
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Copiez .env.example en .env}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api-1:
+    <<: *api-copy
+    environment: { <<: *api-environment, INSTANCE_NAME: copie 1 }
+
+  api-2:
+    <<: *api-copy
+    environment: { <<: *api-environment, INSTANCE_NAME: copie 2 }
+
+  web:
+    build: { context: ., target: web }
+    image: ycyw-chat-web
+    environment:
+      # Adresse de l'API vue depuis le serveur du site, à l'intérieur de Docker.
+      API_INTERNAL_URL: http://gateway:8080
+    restart: unless-stopped
+
+  # Seul service ouvert vers l'extérieur.
+  gateway:
+    image: caddy:2.11.9-alpine
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    depends_on:
+      api-1: { condition: service_healthy }
+      api-2: { condition: service_healthy }
+      web: { condition: service_started }
+    restart: unless-stopped
+
+  # Lancé seulement à la demande : docker compose run --rm --build tests
+  tests:
+    profiles: [tests]
+    build: { context: ., target: tests }
+    image: ycyw-chat-tests
+    environment:
+      API_1_URL: http://api-1:3001
+      API_2_URL: http://api-2:3001
+      PUBLIC_URL: http://localhost:${APP_PORT:-8080}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Copiez .env.example en .env}
+    depends_on:
+      api-1: { condition: service_healthy }
+      api-2: { condition: service_healthy }
+
+volumes:
+  db-data:

@@ -1,0 +1,40 @@
+# Répartiteur local. Il joue le rôle d'Azure Front Door et d'Azure Container Apps :
+# une seule adresse pour le site et l'API, et le trafic partagé entre les deux copies de l'API.
+{
+	admin off
+	auto_https off
+}
+
+(copies-de-l-api) {
+	reverse_proxy api-1:3001 api-2:3001 {
+		lb_policy round_robin
+		# Si une copie est arrêtée, la demande part vers l'autre.
+		lb_try_duration 5s
+		fail_duration 10s
+		health_uri /health
+		health_interval 5s
+	}
+}
+
+:8080 {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# Les connexions en direct ont leur propre tour de rôle :
+	# deux navigateurs qui se suivent arrivent sur deux copies différentes.
+	handle /api/socket.io/* {
+		import copies-de-l-api
+	}
+
+	handle /api/* {
+		import copies-de-l-api
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
