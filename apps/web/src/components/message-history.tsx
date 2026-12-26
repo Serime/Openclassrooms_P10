@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { formatTime } from '../lib/labels';
 import type { DisplayedMessage } from '../lib/message-list';
@@ -14,10 +14,13 @@ interface Props {
 export function MessageHistory({ messages, userId, onRetry }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const [scrollable, setScrollable] = useState(false);
 
   // On ne descend que si le lecteur était déjà en bas : relire un ancien message n'est jamais interrompu.
   useLayoutEffect(() => {
-    if (atBottom.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+    if (!box.current) return;
+    if (atBottom.current) box.current.scrollTop = box.current.scrollHeight;
+    setScrollable(box.current.scrollHeight > box.current.clientHeight);
   }, [messages]);
 
   return (
@@ -26,7 +29,7 @@ export function MessageHistory({ messages, userId, onRetry }: Props) {
       className="history"
       role="region"
       aria-label="Messages"
-      tabIndex={0} // Permet de faire défiler au clavier.
+      tabIndex={scrollable ? 0 : -1} // Tabulation s'y arrête seulement s'il y a de quoi faire défiler.
       onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
         atBottom.current = scrollHeight - scrollTop - clientHeight < 40;
       }}
@@ -43,7 +46,10 @@ export function MessageHistory({ messages, userId, onRetry }: Props) {
             {message.sequence === null && !message.error && <p className="meta">Envoi en attente…</p>}
             {message.error && (
               <div className="failure">
-                <p className="error">Non envoyé. {message.error}</p>
+                {/* role="alert" : sinon, l'échec s'afficherait sans être lu. */}
+                <p className="error" role="alert">
+                  Non envoyé. {message.error}
+                </p>
                 <Button className="secondary" onPress={() => onRetry(message)}>
                   Renvoyer
                 </Button>

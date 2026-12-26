@@ -28,7 +28,8 @@ export function LoginForm() {
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
+    // Nommé par le titre de la page : le lecteur d'écran l'annonce en entrant dans le premier champ.
+    <Form onSubmit={handleSubmit} aria-labelledby="login-title">
       {/* role="alert" : le lecteur d'écran lit l'erreur dès qu'elle apparaît. */}
       <div role="alert">{error && <p className="error">{error}</p>}</div>
       <TextField name="email" type="email" autoComplete="username" isRequired>

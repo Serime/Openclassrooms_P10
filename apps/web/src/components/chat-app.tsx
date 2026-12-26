@@ -62,6 +62,10 @@ export function ChatApp({ user }: { user: UserDto }) {
 
   return (
     <>
+      {/* Visible au clavier seulement : saute l'en-tête. Inutile sur la page de connexion, qui n'en a pas. */}
+      <a className="skip-link" href="#contenu">
+        Aller au contenu
+      </a>
       <header className="top-bar">
         <p className="brand">Your Car Your Way</p>
         <p>
@@ -74,10 +78,16 @@ export function ChatApp({ user }: { user: UserDto }) {
 
       <main id="contenu" className="chat">
         <h1>{user.role === 'ADVISOR' ? 'Demandes des clients' : 'Discuter avec un conseiller'}</h1>
-        {/* role="status" : lu sans interrompre, quand la connexion change. */}
-        <p role="status" className={connected ? 'connection' : 'connection offline'}>
-          {connected ? 'Connecté' : 'Connexion interrompue. Vos messages partiront à la reconnexion.'}
+        {/* role="status" : lu sans interrompre, quand la connexion change. « instance » est vide avant la première. */}
+        <p role="status" className={!connected && instance ? 'connection offline' : 'connection'}>
+          {connected ? 'Connecté' : instance ? 'Connexion interrompue. Vos messages partiront à la reconnexion.' : 'Connexion en cours…'}
         </p>
+        {/* Prévient le conseiller d'une nouvelle demande, même s'il est dans une conversation. */}
+        {user.role === 'ADVISOR' && (
+          <p role="status" className="visually-hidden">
+            {list.waiting.length > 1 ? `${list.waiting.length} demandes en attente` : list.waiting.length === 1 ? '1 demande en attente' : ''}
+          </p>
+        )}
         <div role="alert">{error && <p className="error">{error}</p>}</div>
 
         <div className="columns">

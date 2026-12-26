@@ -14,5 +14,10 @@ export const STATUS_LABELS: Record<Status, string> = {
   CLOSED: 'Clôturée',
 };
 
+const languages = new Intl.DisplayNames(['fr'], { type: 'language' });
+
+/** « français » plutôt que « fr-FR », qu'un lecteur d'écran épellerait. */
+export const formatLanguage = (locale: string) => languages.of(new Intl.Locale(locale).language) ?? locale;
+
 export const formatTime = (iso: string) =>
   new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
